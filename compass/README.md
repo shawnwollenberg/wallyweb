@@ -21,6 +21,7 @@ GET /v1/x402/recommend
 Express on Lambda (serverless-http)
         │
         ├─ unpaid GET, including a missing q → 402 exact / eip155:8453 / USDC, Bazaar extension
+        │    (cached supported kinds; does not wait on the facilitator)
         ├─ payment header with a missing or invalid q, or any other invalid query → JSON 400, no settlement
         └─ paid GET with a valid q
               ├─ hourly cache of CDP GET /discovery/resources
@@ -28,9 +29,11 @@ Express on Lambda (serverless-http)
               └─ Base USDC Transfer logs for the shortlisted payTo addresses
 ```
 
-Free routes: `GET /` (HTML for browsers, JSON for `Accept: application/json`), `GET /health`, `GET /status`, `GET /llms.txt`, `GET /llms-full.txt`, `GET /openapi.json`, `GET /.well-known/x402`, `GET /.well-known/x402.json`, and `GET /favicon.ico`. Those OpenAPI operations set `security: []`. `POST /v1/x402/recommend` returns JSON 405. Unknown routes return JSON 404. Invalid JSON returns JSON 400 `invalid_json`. Provider failures return JSON 502 `provider_error`. Timeouts return JSON 504 `provider_timeout`.
+Free routes: `GET /` (HTML for browsers, JSON for `Accept: application/json`), `GET /health`, `GET /status`, `GET /llms.txt`, `GET /llms-full.txt`, `GET /openapi.json`, `GET /.well-known/x402`, `GET /.well-known/x402.json`, and `GET /favicon.ico`. Those OpenAPI operations set `security: []`. `POST /v1/x402/recommend` returns JSON 405. Unknown routes return JSON 404. Invalid JSON returns JSON 400 `invalid_json`. Provider failures return JSON 502 `provider_error`. Timeouts return JSON 504 `provider_timeout`. A verify or settle call that does not finish returns JSON 503 `facilitator_unavailable` with `Retry-After: 5`.
 
-Settlement uses the Coinbase CDP facilitator at `https://api.cdp.coinbase.com/platform/v2/x402`. JWT auth is bound to `/platform/v2/x402/verify`, `/settle`, and `/supported`, same pattern as walletLens. `GET /status` reports `payment.facilitator`, `payment.facilitatorUrl`, `payment.cdpAuthConfigured`, `payment.bazaarEligible`, and `payment.pricesUsd.recommend` without returning secrets.
+Settlement uses the Coinbase CDP facilitator at `https://api.cdp.coinbase.com/platform/v2/x402`. JWT auth is bound to `/platform/v2/x402/verify`, `/settle`, and `/supported`, same pattern as walletLens. The unpaid 402 does not call it. Compass seeds supported kinds with static `exact` on `eip155:8453` (USDC comes from that network's route price), refreshes `/supported` in the background with a 4 second timeout, and keeps the last good response. Verify and settle still call the facilitator, with an 8 second timeout. `GET /status` reports `payment.facilitator`, `payment.facilitatorUrl`, `payment.cdpAuthConfigured`, `payment.bazaarEligible`, and `payment.pricesUsd.recommend` without returning secrets.
+
+walletLens (`web3_portfolio`, `src/x402.ts`) still builds `HTTPFacilitatorClient` with no timeout and lets payment middleware wait on `/supported` before a 402. It has the same failure mode. This repo does not change that service.
 
 The Bazaar description is task-first, stays under 450 characters, and remains inside CDP's 500-character verify limit. The route registers `serviceName`, up to five resource tags, `bazaarResourceServerExtension`, and `declareDiscoveryExtension` with input and output schemas.
 
@@ -159,4 +162,4 @@ npm test
 npm run check
 ```
 
-`npm test` is 38 node:test cases. They cover catalog parsing and the hourly cache, USDC log parsing, burst versus ordinary identical payments, ranking penalties, the recommend response shape, the 402 challenge (`5000` atomic units, Bazaar extension, task-first description under 450 characters and at most 500), the queryless resource URL returning 402, a payment header with a missing `q` returning 400, the HTML and JSON homepages, `/llms.txt`, `/llms-full.txt`, `/openapi.json`, `/.well-known/x402`, JSON 400/404/405, and `/status`. `tsc --noEmit` covers the API, the CDK app, and the scripts. The test process pins a fake CDP key and never calls the facilitator or sends a payment.
+`npm test` is 43 node:test cases. They cover catalog parsing and the hourly cache, USDC log parsing, burst versus ordinary identical payments, ranking penalties, the recommend response shape, the 402 challenge (`5000` atomic units, Bazaar extension, task-first description under 450 characters and at most 500), the queryless resource URL returning 402, a payment header with a missing `q` returning 400, a hung facilitator that still yields a fast 402 and a 503 on verify, the HTML and JSON homepages, `/llms.txt`, `/llms-full.txt`, `/openapi.json`, `/.well-known/x402`, JSON 400/404/405, and `/status`. `tsc --noEmit` covers the API, the CDK app, and the scripts. The test process pins a fake CDP key and never calls the live facilitator or sends a payment.

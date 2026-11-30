@@ -18,6 +18,7 @@ export function createCompassCdpFacilitatorClient(args: {
   apiKeyId?: string;
   apiKeySecret?: string;
   baseUrl?: string;
+  timeoutMs?: number;
 }) {
   const apiKeyId = args.apiKeyId;
   const apiKeySecret = args.apiKeySecret;
@@ -32,6 +33,7 @@ export function createCompassCdpFacilitatorClient(args: {
 
   return new HTTPFacilitatorClient({
     url,
+    timeoutMs: args.timeoutMs,
     createAuthHeaders: async () => {
       const [verify, settle, supported] = await Promise.all([
         authHeaders(credentials, host, paths.verify, "POST"),

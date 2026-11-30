@@ -84,7 +84,13 @@ export class CompassStack extends cdk.Stack {
         allowedOrigins: ["*"],
         allowedHeaders: ["content-type", "payment-signature", "x-payment"],
         allowedMethods: [lambda.HttpMethod.GET, lambda.HttpMethod.HEAD],
-        exposedHeaders: ["payment-required", "payment-response", "x-payment-required", "x-payment-response"]
+        exposedHeaders: [
+          "payment-required",
+          "payment-response",
+          "x-payment-required",
+          "x-payment-response",
+          "retry-after"
+        ]
       }
     });
 
