@@ -196,22 +196,34 @@ describe("x402 Compass HTTP", () => {
     assert.match(response.headers.get("content-type") ?? "", /application\/json/);
     const body = (await response.json()) as {
       openapi?: string;
-      info?: { contact?: { name?: string; url?: string } };
-      paths?: {
-        "/v1/x402/recommend"?: {
-          get?: {
-            "x-payment-info"?: { price?: string; asset?: string; network?: string; payTo?: string };
-          };
-        };
-      };
+      info?: { contact?: { name?: string; url?: string; email?: string } };
+      paths?: Record<string, { get?: { security?: unknown[]; "x-payment-info"?: { price?: string; asset?: string; network?: string; payTo?: string } } }>;
     };
     assert.equal(body.openapi, "3.1.0");
-    assert.deepEqual(body.info?.contact, { name: "wallyweb", url: "https://wallyweb.com" });
+    assert.deepEqual(body.info?.contact, {
+      name: "wallyweb",
+      url: "https://wallyweb.com",
+      email: "shawn@wallyweb.com"
+    });
+    for (const path of ["/", "/health", "/status", "/llms.txt", "/llms-full.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/favicon.ico"]) {
+      assert.deepEqual(body.paths?.[path]?.get?.security, [], path);
+    }
+    assert.equal(body.paths?.["/v1/x402/recommend"]?.get?.security, undefined);
     const payment = body.paths?.["/v1/x402/recommend"]?.get?.["x-payment-info"];
     assert.equal(payment?.price, "$0.005");
     assert.equal(payment?.asset, "USDC");
     assert.equal(payment?.network, "eip155:8453");
     assert.equal(payment?.payTo, "0xA7c82E9775A9594c673E3Fde8a42D3D17dE2B957");
+  });
+
+  it("serves a favicon at the API root", async () => {
+    const response = await fetch(`${baseUrl}/favicon.ico`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /image\/x-icon/);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.ok(bytes.length > 22);
+    assert.equal(bytes.readUInt16LE(0), 0);
+    assert.equal(bytes.readUInt16LE(2), 1);
   });
 
   it("serves the x402 v2 discovery document at both well-known paths", async () => {

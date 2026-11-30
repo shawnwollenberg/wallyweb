@@ -12,6 +12,18 @@ export const COMPASS_RESOURCE_TAGS = ["x402", "discovery", "api-search", "bazaar
 export const COMPASS_PAY_TO = "0xA7c82E9775A9594c673E3Fde8a42D3D17dE2B957";
 
 const RECOMMEND_PATH = "/v1/x402/recommend";
+
+const FREE_OPENAPI_ROUTES = [
+  { path: "/", summary: "HTML homepage, or JSON when Accept is application/json." },
+  { path: "/health", summary: "Liveness check." },
+  { path: "/status", summary: "Facilitator, price, and catalog status." },
+  { path: "/llms.txt", summary: "Short agent guide." },
+  { path: "/llms-full.txt", summary: "Full agent guide." },
+  { path: "/openapi.json", summary: "This OpenAPI document." },
+  { path: "/.well-known/x402", summary: "x402 v2 discovery document." },
+  { path: "/.well-known/x402.json", summary: "x402 v2 discovery document." },
+  { path: "/favicon.ico", summary: "Site icon." }
+] as const;
 const discoveredAt = new Date().toISOString();
 
 export function prefersJson(accept: string | undefined) {
@@ -54,6 +66,7 @@ export function buildHomeHtml() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>x402 Compass</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; font-family: Georgia, "Iowan Old Style", serif; background: #0d1724; color: #e7eef8; }
@@ -159,11 +172,13 @@ export function buildOpenApiDocument() {
       description: recommendRouteDescription(config.x402PriceUsd),
       contact: {
         name: "wallyweb",
-        url: "https://wallyweb.com"
+        url: "https://wallyweb.com",
+        email: "shawn@wallyweb.com"
       }
     },
     servers: [{ url: config.publicBaseUrl }],
     paths: {
+      ...Object.fromEntries(FREE_OPENAPI_ROUTES.map(route => [route.path, { get: freeOperation(route.summary) }])),
       [RECOMMEND_PATH]: {
         get: {
           operationId: "recommendX402Services",
@@ -271,6 +286,63 @@ export function buildX402DiscoveryDocument(extensions?: Record<string, unknown>)
 
 export function acceptHeader(req: Request) {
   return req.get("accept") ?? undefined;
+}
+
+function freeOperation(summary: string) {
+  return {
+    summary,
+    security: [] as const,
+    responses: {
+      "200": { description: "Free response. No x402 payment." }
+    }
+  };
+}
+
+export function compassFavicon() {
+  const size = 16;
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const offset = ((size - 1 - y) * size + x) * 4;
+      const [blue, green, red, alpha] = faviconPixel(x, y);
+      pixels[offset] = blue;
+      pixels[offset + 1] = green;
+      pixels[offset + 2] = red;
+      pixels[offset + 3] = alpha;
+    }
+  }
+  const andMask = Buffer.alloc(size * 4);
+  const header = Buffer.alloc(40);
+  header.writeUInt32LE(40, 0);
+  header.writeInt32LE(size, 4);
+  header.writeInt32LE(size * 2, 8);
+  header.writeUInt16LE(1, 12);
+  header.writeUInt16LE(32, 14);
+  const image = Buffer.concat([header, pixels, andMask]);
+  const file = Buffer.alloc(22);
+  file.writeUInt16LE(0, 0);
+  file.writeUInt16LE(1, 2);
+  file.writeUInt16LE(1, 4);
+  file[6] = size;
+  file[7] = size;
+  file.writeUInt16LE(1, 10);
+  file.writeUInt16LE(32, 12);
+  file.writeUInt32LE(image.length, 14);
+  file.writeUInt32LE(22, 18);
+  return Buffer.concat([file, image]);
+}
+
+function faviconPixel(x: number, y: number): [number, number, number, number] {
+  const dx = x - 7.5;
+  const dy = y - 7.5;
+  const distance = Math.hypot(dx, dy);
+  const navy: [number, number, number, number] = [0x24, 0x17, 0x0d, 0xff];
+  const teal: [number, number, number, number] = [0xd2, 0xe0, 0x7e, 0xff];
+  if (distance > 7.2) return [0x00, 0x00, 0x00, 0x00];
+  if (distance >= 5.2) return teal;
+  if (Math.abs(dx) <= 0.8 && dy >= -4.6 && dy <= 4.6) return dy < 0 ? teal : [0xf0, 0xe4, 0xd5, 0xff];
+  if (Math.abs(dy) <= 0.8 && Math.abs(dx) <= 4.6) return navy;
+  return navy;
 }
 
 function payTo() {
