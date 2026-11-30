@@ -7,6 +7,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import type { RequestHandler } from "express";
 import { createCompassCdpFacilitatorClient } from "./cdp-facilitator.js";
 import { config } from "./config.js";
+import { COMPASS_RESOURCE_TAGS, COMPASS_SERVICE_NAME } from "./discovery.js";
 import { recommendExample, recommendInputSchema, recommendOutputSchema, recommendRouteDescription } from "./schemas.js";
 
 const price = config.x402PriceUsd;
@@ -24,6 +25,8 @@ export const paymentRouteConfig = {
     resource: `${config.publicBaseUrl}/v1/x402/recommend`,
     description,
     mimeType: "application/json" as const,
+    serviceName: COMPASS_SERVICE_NAME,
+    tags: [...COMPASS_RESOURCE_TAGS],
     extensions: {
       ...declareDiscoveryExtension({
         input: {

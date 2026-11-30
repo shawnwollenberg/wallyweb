@@ -28,11 +28,11 @@ Express on Lambda (serverless-http)
               └─ Base USDC Transfer logs for the shortlisted payTo addresses
 ```
 
-Free routes: `GET /`, `GET /health`, `GET /status`. `POST /v1/x402/recommend` returns JSON 405. Unknown routes return JSON 404. Invalid JSON returns JSON 400 `invalid_json`. Provider failures return JSON 502 `provider_error`. Timeouts return JSON 504 `provider_timeout`.
+Free routes: `GET /` (HTML for browsers, JSON for `Accept: application/json`), `GET /health`, `GET /status`, `GET /llms.txt`, `GET /llms-full.txt`, `GET /openapi.json`, `GET /.well-known/x402`, and `GET /.well-known/x402.json`. `POST /v1/x402/recommend` returns JSON 405. Unknown routes return JSON 404. Invalid JSON returns JSON 400 `invalid_json`. Provider failures return JSON 502 `provider_error`. Timeouts return JSON 504 `provider_timeout`.
 
 Settlement uses the Coinbase CDP facilitator at `https://api.cdp.coinbase.com/platform/v2/x402`. JWT auth is bound to `/platform/v2/x402/verify`, `/settle`, and `/supported`, same pattern as walletLens. `GET /status` reports `payment.facilitator`, `payment.facilitatorUrl`, `payment.cdpAuthConfigured`, `payment.bazaarEligible`, and `payment.pricesUsd.recommend` without returning secrets.
 
-The Bazaar description states the price and stays at or under CDP's 500-character limit. The route registers `bazaarResourceServerExtension` and `declareDiscoveryExtension` with input and output schemas.
+The Bazaar description is task-first, stays under 450 characters, and remains inside CDP's 500-character verify limit. The route registers `serviceName`, up to five resource tags, `bazaarResourceServerExtension`, and `declareDiscoveryExtension` with input and output schemas.
 
 The public catalog is on the order of 40,000 resources. A refresh fetches `GET /platform/v2/x402/discovery/resources` in pages of 1,000, four pages at a time, until the catalog total, `COMPASS_CATALOG_MAX_RESOURCES`, or `COMPASS_CATALOG_BUDGET_MS` (default 25 seconds). The compact snapshot is kept in memory and in `/tmp` for `COMPASS_CATALOG_TTL_SECONDS` (default 1 hour). A failed refresh serves the previous snapshot and marks it stale. `GET /status` does not trigger a refresh.
 
@@ -159,4 +159,4 @@ npm test
 npm run check
 ```
 
-`npm test` is 33 node:test cases. They cover catalog parsing and the hourly cache, USDC log parsing, burst versus ordinary identical payments, ranking penalties, the recommend response shape, the 402 challenge (`5000` atomic units, Bazaar extension, description includes `$0.005` and is at most 500 characters), the queryless resource URL returning 402, a payment header with a missing `q` returning 400, JSON 400/404/405, and `/status`. `tsc --noEmit` covers the API, the CDK app, and the scripts. The test process pins a fake CDP key and never calls the facilitator or sends a payment.
+`npm test` is 37 node:test cases. They cover catalog parsing and the hourly cache, USDC log parsing, burst versus ordinary identical payments, ranking penalties, the recommend response shape, the 402 challenge (`5000` atomic units, Bazaar extension, task-first description under 450 characters and at most 500), the queryless resource URL returning 402, a payment header with a missing `q` returning 400, the HTML and JSON homepages, `/llms.txt`, `/llms-full.txt`, `/openapi.json`, `/.well-known/x402`, JSON 400/404/405, and `/status`. `tsc --noEmit` covers the API, the CDK app, and the scripts. The test process pins a fake CDP key and never calls the facilitator or sends a payment.

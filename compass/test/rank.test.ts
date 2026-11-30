@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ActivitySummary } from "../src/activity.js";
-import { assertCdpResourceDescription, CDP_RESOURCE_DESCRIPTION_MAX, recommendRouteDescription } from "../src/schemas.js";
+import { assertCdpResourceDescription, BAZAAR_DESCRIPTION_MAX, CDP_RESOURCE_DESCRIPTION_MAX, recommendRouteDescription } from "../src/schemas.js";
 import { scoreService } from "../src/rank.js";
 import { NOW, service } from "./fixtures.js";
 
@@ -109,13 +109,15 @@ describe("ranking", () => {
 
   it("keeps the 402 resource.description at or under CDP's 500 character limit", () => {
     const description = recommendRouteDescription("0.005");
-    assert.equal(description.length, 322);
+    assert.equal(description.length, 218);
+    assert.ok(description.length < BAZAAR_DESCRIPTION_MAX);
     assert.ok(
       description.length <= CDP_RESOURCE_DESCRIPTION_MAX,
       `resource.description is ${description.length} characters; CDP accepts 500 and rejects 501`
     );
+    assert.ok(description.startsWith("Use when an agent needs to find and choose the best x402 paid API for a task"));
+    assert.match(description, /ranks Coinbase Bazaar services by fit, price, and usage, and flags suspicious ones/);
     assert.match(description, /\$0\.005/);
-    assert.match(description, /concentrated/);
     assert.equal(assertCdpResourceDescription("a".repeat(500)).length, 500);
     assert.throws(() => assertCdpResourceDescription("a".repeat(501)), /501/);
   });

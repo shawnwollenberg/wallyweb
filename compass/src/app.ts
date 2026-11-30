@@ -8,6 +8,16 @@ import { SERVICE_VERSION } from "./constants.js";
 import { formatZodError, toHttpError } from "./http-errors.js";
 import { buildRecommendation } from "./recommend.js";
 import { signalCatalog } from "./rank.js";
+import {
+  acceptHeader,
+  buildHomeHtml,
+  buildHomeJson,
+  buildLlmsFullTxt,
+  buildLlmsTxt,
+  buildOpenApiDocument,
+  buildX402DiscoveryDocument,
+  prefersJson
+} from "./discovery.js";
 import { parseRecommendQuery, recommendRouteDescription, type ParsedRecommendQuery } from "./schemas.js";
 import { createPaymentMiddleware, paymentRouteConfig } from "./x402.js";
 
@@ -50,16 +60,28 @@ export function createApp() {
     next();
   });
 
-  app.get("/", (_req, res) => {
-    res.json({
-      ok: true,
-      name: "x402 Compass",
-      version: SERVICE_VERSION,
-      description: recommendRouteDescription(config.x402PriceUsd),
-      status: `${config.publicBaseUrl}/status`,
-      recommend: `${config.publicBaseUrl}${RECOMMEND_PATH}?q=wallet%20portfolio%20on%20Base`,
-      priceUsd: config.x402PriceUsd
-    });
+  app.get("/", (req, res) => {
+    if (prefersJson(acceptHeader(req))) {
+      res.json(buildHomeJson());
+      return;
+    }
+    res.type("html").send(buildHomeHtml());
+  });
+
+  app.get("/llms.txt", (_req, res) => {
+    res.type("text/plain").send(buildLlmsTxt());
+  });
+
+  app.get("/llms-full.txt", (_req, res) => {
+    res.type("text/plain").send(buildLlmsFullTxt());
+  });
+
+  app.get("/openapi.json", (_req, res) => {
+    res.json(buildOpenApiDocument());
+  });
+
+  app.get(["/.well-known/x402.json", "/.well-known/x402"], (_req, res) => {
+    res.json(buildX402DiscoveryDocument(paymentRouteConfig["GET /v1/x402/recommend"].extensions));
   });
 
   app.get("/health", (_req, res) => {
@@ -94,7 +116,22 @@ export function createApp() {
           description: recommendRouteDescription(config.x402PriceUsd)
         }
       ],
-      freeResources: ["/", "/health", "/status"]
+      freeResources: [
+        "/",
+        "/health",
+        "/status",
+        "/llms.txt",
+        "/llms-full.txt",
+        "/openapi.json",
+        "/.well-known/x402",
+        "/.well-known/x402.json"
+      ],
+      docs: {
+        llms: `${config.publicBaseUrl}/llms.txt`,
+        llmsFull: `${config.publicBaseUrl}/llms-full.txt`,
+        openapi: `${config.publicBaseUrl}/openapi.json`,
+        x402: `${config.publicBaseUrl}/.well-known/x402.json`
+      }
     });
   });
 

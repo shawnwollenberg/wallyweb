@@ -3,6 +3,9 @@ import { z } from "zod";
 /** CDP verify accepts resource.description of 500 characters and rejects 501. */
 export const CDP_RESOURCE_DESCRIPTION_MAX = 500;
 
+/** Stay under 450 so a longer configured price cannot reach the CDP limit. */
+export const BAZAAR_DESCRIPTION_MAX = 450;
+
 export function assertCdpResourceDescription(description: string) {
   if (description.length > CDP_RESOURCE_DESCRIPTION_MAX) {
     throw new Error(
@@ -14,7 +17,12 @@ export function assertCdpResourceDescription(description: string) {
 
 export function recommendRouteDescription(priceUsd: string) {
   const description =
-    `$${priceUsd} USDC per call on Base (eip155:8453). x402 Compass ranks Coinbase Bazaar services for a task and down-ranks listings whose activity looks concentrated, self-paid, bursty, or stale. Query: q (required), maxPrice, network, asset, limit. Response fields: url, method, price, network, description, qualityScore, reasons.`;
+    `Use when an agent needs to find and choose the best x402 paid API for a task. x402 Compass ranks Coinbase Bazaar services by fit, price, and usage, and flags suspicious ones. $${priceUsd} USDC per call on Base (eip155:8453).`;
+  if (description.length >= BAZAAR_DESCRIPTION_MAX) {
+    throw new Error(
+      `resource.description is ${description.length} characters. Keep the Bazaar description under ${BAZAAR_DESCRIPTION_MAX}.`
+    );
+  }
   return assertCdpResourceDescription(description);
 }
 
