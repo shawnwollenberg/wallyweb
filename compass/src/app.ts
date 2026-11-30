@@ -16,6 +16,7 @@ import {
   buildLlmsTxt,
   buildOpenApiDocument,
   buildX402DiscoveryDocument,
+  compassFavicon,
   prefersJson
 } from "./discovery.js";
 import { parseRecommendQuery, recommendRouteDescription, type ParsedRecommendQuery } from "./schemas.js";
@@ -80,6 +81,11 @@ export function createApp() {
     res.json(buildOpenApiDocument());
   });
 
+  app.get("/favicon.ico", (_req, res) => {
+    res.setHeader("content-type", "image/x-icon");
+    res.status(200).send(compassFavicon());
+  });
+
   app.get(["/.well-known/x402.json", "/.well-known/x402"], (_req, res) => {
     res.json(buildX402DiscoveryDocument(paymentRouteConfig["GET /v1/x402/recommend"].extensions));
   });
@@ -124,7 +130,8 @@ export function createApp() {
         "/llms-full.txt",
         "/openapi.json",
         "/.well-known/x402",
-        "/.well-known/x402.json"
+        "/.well-known/x402.json",
+        "/favicon.ico"
       ],
       docs: {
         llms: `${config.publicBaseUrl}/llms.txt`,
