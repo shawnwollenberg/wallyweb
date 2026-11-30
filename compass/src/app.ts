@@ -20,11 +20,11 @@ import {
   prefersJson
 } from "./discovery.js";
 import { parseRecommendQuery, recommendRouteDescription, type ParsedRecommendQuery } from "./schemas.js";
-import { createPaymentMiddleware, paymentRouteConfig } from "./x402.js";
+import { createPaymentMiddleware, paymentRouteConfig, type CompassPaymentOptions } from "./x402.js";
 
 const RECOMMEND_PATH = "/v1/x402/recommend";
 
-export function createApp() {
+export function createApp(options: CompassPaymentOptions = {}) {
   const app = express();
   const catalog = createCatalogCache({
     fetchPage: (offset, limit) => fetchDiscoveryPage(offset, limit),
@@ -190,7 +190,7 @@ export function createApp() {
     });
   });
 
-  const payments = createPaymentMiddleware();
+  const payments = createPaymentMiddleware(options.facilitator);
   if (payments) app.use(payments);
 
   app.get(RECOMMEND_PATH, async (_req, res, next) => {
@@ -229,6 +229,7 @@ export function createApp() {
     if (res.headersSent) return;
     const httpError = toHttpError(error);
     if (httpError.status >= 500) console.error(error);
+    if (httpError.retryAfter) res.setHeader("Retry-After", String(httpError.retryAfter));
     res.status(httpError.status).json(httpError.body);
   });
 

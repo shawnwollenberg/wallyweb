@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACILITATOR_RETRY_AFTER_SECONDS } from "./supported-cache.js";
 
 export function isTimeoutError(cause: unknown): boolean {
   if (!cause || typeof cause !== "object") return false;
@@ -24,7 +25,7 @@ export function formatZodError(error: z.ZodError) {
   };
 }
 
-export function toHttpError(error: unknown): { status: number; body: Record<string, unknown> } {
+export function toHttpError(error: unknown): { status: number; retryAfter?: number; body: Record<string, unknown> } {
   if (isJsonParseError(error)) {
     return {
       status: 400,
@@ -44,6 +45,18 @@ export function toHttpError(error: unknown): { status: number; body: Record<stri
         message: "The request is invalid.",
         code: "invalid_request",
         details: formatZodError(error)
+      }
+    };
+  }
+
+  if (isFacilitatorError(error)) {
+    return {
+      status: 503,
+      retryAfter: FACILITATOR_RETRY_AFTER_SECONDS,
+      body: {
+        error: "Payment facilitator unavailable",
+        message: "x402 Compass could not reach the Coinbase CDP x402 facilitator. Retry shortly.",
+        code: "facilitator_unavailable"
       }
     };
   }
@@ -70,17 +83,6 @@ export function toHttpError(error: unknown): { status: number; body: Record<stri
     };
   }
 
-  if (error instanceof Error && /facilitator/i.test(error.message)) {
-    return {
-      status: 502,
-      body: {
-        error: "Payment facilitator unavailable",
-        message: "x402 Compass could not reach the Coinbase CDP x402 facilitator. Retry shortly.",
-        code: "facilitator_unavailable"
-      }
-    };
-  }
-
   return {
     status: 500,
     body: {
@@ -89,6 +91,14 @@ export function toHttpError(error: unknown): { status: number; body: Record<stri
       code: "internal_error"
     }
   };
+}
+
+function isFacilitatorError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const name = "name" in error ? String((error as { name?: unknown }).name) : "";
+  if (name === "FacilitatorTimeoutError" || name === "FacilitatorResponseError") return true;
+  const message = "message" in error ? String((error as { message?: unknown }).message) : "";
+  return /facilitator/i.test(message);
 }
 
 function isJsonParseError(error: unknown): boolean {
