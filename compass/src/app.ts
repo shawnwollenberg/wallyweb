@@ -91,7 +91,7 @@ export function createApp(options: CompassPaymentOptions = {}) {
   });
 
   app.get("/.well-known/402index-verify.txt", (_req, res) => {
-    res.type("text/plain").status(200).send("ce7a04cf09ca01daee3b918f18c6bdff6dcb6b95d414052a7f17e9ddc1776ff7\n");
+    res.type("text/plain").status(200).send("ecb9ef4e258d9edbe474c8989b795e251e73bef2b152158cebb233b86db9524a\n");
   });
 
   app.get("/health", (_req, res) => {
