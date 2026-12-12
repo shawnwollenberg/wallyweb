@@ -22,6 +22,7 @@ const FREE_OPENAPI_ROUTES = [
   { path: "/openapi.json", summary: "This OpenAPI document." },
   { path: "/.well-known/x402", summary: "x402 v2 discovery document." },
   { path: "/.well-known/x402.json", summary: "x402 v2 discovery document." },
+  { path: "/.well-known/402index-verify.txt", summary: "402index.io domain verification." },
   { path: "/favicon.ico", summary: "Site icon." }
 ] as const;
 const discoveredAt = new Date().toISOString();

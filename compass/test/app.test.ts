@@ -205,7 +205,7 @@ describe("x402 Compass HTTP", () => {
       url: "https://wallyweb.com",
       email: "shawn@wallyweb.com"
     });
-    for (const path of ["/", "/health", "/status", "/llms.txt", "/llms-full.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/favicon.ico"]) {
+    for (const path of ["/", "/health", "/status", "/llms.txt", "/llms-full.txt", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json", "/.well-known/402index-verify.txt", "/favicon.ico"]) {
       assert.deepEqual(body.paths?.[path]?.get?.security, [], path);
     }
     assert.equal(body.paths?.["/v1/x402/recommend"]?.get?.security, undefined);
@@ -253,6 +253,17 @@ describe("x402 Compass HTTP", () => {
     assert.equal(body.resources?.[0]?.accepts?.[0]?.payTo, "0xA7c82E9775A9594c673E3Fde8a42D3D17dE2B957");
     assert.ok(body.resources?.[0]?.extensions?.bazaar);
     assert.equal(await alias.text(), JSON.stringify(body));
+  });
+
+  it("serves the 402index domain verification file without payment", async () => {
+    const response = await fetch(`${baseUrl}/.well-known/402index-verify.txt`, { redirect: "manual" });
+    assert.equal(response.status, 200);
+    assert.equal(response.redirected, false);
+    assert.equal(response.headers.get("location"), null);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/plain/);
+    assert.equal(response.headers.get("payment-required"), null);
+    assert.equal(response.headers.get("x-payment-required"), null);
+    assert.equal(await response.text(), "ce7a04cf09ca01daee3b918f18c6bdff6dcb6b95d414052a7f17e9ddc1776ff7\n");
   });
 });
 

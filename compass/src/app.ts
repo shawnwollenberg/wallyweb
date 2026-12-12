@@ -90,6 +90,10 @@ export function createApp(options: CompassPaymentOptions = {}) {
     res.json(buildX402DiscoveryDocument(paymentRouteConfig["GET /v1/x402/recommend"].extensions));
   });
 
+  app.get("/.well-known/402index-verify.txt", (_req, res) => {
+    res.type("text/plain").status(200).send("ce7a04cf09ca01daee3b918f18c6bdff6dcb6b95d414052a7f17e9ddc1776ff7\n");
+  });
+
   app.get("/health", (_req, res) => {
     res.json({
       ok: true,
@@ -131,6 +135,7 @@ export function createApp(options: CompassPaymentOptions = {}) {
         "/openapi.json",
         "/.well-known/x402",
         "/.well-known/x402.json",
+        "/.well-known/402index-verify.txt",
         "/favicon.ico"
       ],
       docs: {
