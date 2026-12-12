@@ -263,7 +263,7 @@ describe("x402 Compass HTTP", () => {
     assert.match(response.headers.get("content-type") ?? "", /^text\/plain/);
     assert.equal(response.headers.get("payment-required"), null);
     assert.equal(response.headers.get("x-payment-required"), null);
-    assert.equal(await response.text(), "ce7a04cf09ca01daee3b918f18c6bdff6dcb6b95d414052a7f17e9ddc1776ff7\n");
+    assert.equal(await response.text(), "ecb9ef4e258d9edbe474c8989b795e251e73bef2b152158cebb233b86db9524a\n");
   });
 });
 
